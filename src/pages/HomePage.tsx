@@ -1,4 +1,5 @@
 import Hero from '../components/Hero';
+import NewsPreview from '../components/NewsPreview';
 import BriefingsPreview from '../components/BriefingsPreview';
 import ActivitiesPreview from '../components/ActivitiesPreview';
 import AboutPreview from '../components/AboutPreview';
@@ -10,6 +11,7 @@ export default function HomePage() {
     <>
       <SEOHead pagePath="/" />
       <Hero />
+      <NewsPreview />
       <BriefingsPreview />
       <ActivitiesPreview />
       <AboutPreview />

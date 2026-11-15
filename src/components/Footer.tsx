@@ -1,4 +1,4 @@
-import { Twitter, Linkedin, Facebook } from 'lucide-react';
+import { Twitter, Linkedin, Facebook, Youtube, Instagram } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useBusinessInfo } from '../hooks/useBusinessInfo';
@@ -7,6 +7,18 @@ import NAP from './NAP';
 export default function Footer() {
   const { language } = useLanguage();
   const { businessInfo } = useBusinessInfo();
+
+  const rawSocial = businessInfo?.social_media || {};
+  const linkedinIsYoutube = Boolean(
+    rawSocial.linkedin &&
+      (rawSocial.linkedin.includes('youtube.com') || rawSocial.linkedin.includes('youtu.be'))
+  );
+
+  const youtubeUrl = (rawSocial.youtube || (linkedinIsYoutube ? rawSocial.linkedin : '') || '').trim();
+  const linkedinUrl = (linkedinIsYoutube ? '' : rawSocial.linkedin || '').trim();
+  const twitterUrl = (rawSocial.twitter || '').trim();
+  const facebookUrl = (rawSocial.facebook || '').trim();
+  const instagramUrl = (rawSocial.instagram || '').trim();
 
   return (
     <footer className="bg-gray-900 text-gray-300">
@@ -28,38 +40,60 @@ export default function Footer() {
                 ? 'للعلاقات الاستراتيجية والدبلوماسية المجتمعية'
                 : 'For Strategic Relations and Community Diplomacy'}
             </p>
-            <div className={`flex items-center space-x-4 ${language === 'ar' ? 'space-x-reverse' : ''}`}>
-              {businessInfo?.social_media?.twitter && (
+            <div className={`flex items-center gap-3 ${language === 'ar' ? 'flex-row-reverse justify-end' : ''}`}>
+              {twitterUrl && (
                 <a
-                  href={businessInfo.social_media.twitter}
+                  href={twitterUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-blue-600 flex items-center justify-center transition-colors"
-                  aria-label="Twitter"
+                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-blue-500 text-gray-200 hover:text-white flex items-center justify-center transition-colors"
+                  aria-label="X / Twitter"
                 >
                   <Twitter className="w-5 h-5" />
                 </a>
               )}
-              {businessInfo?.social_media?.linkedin && (
+              {youtubeUrl && (
                 <a
-                  href={businessInfo.social_media.linkedin}
+                  href={youtubeUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-blue-600 flex items-center justify-center transition-colors"
+                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-red-600 text-gray-200 hover:text-white flex items-center justify-center transition-colors"
+                  aria-label="YouTube"
+                >
+                  <Youtube className="w-5 h-5" />
+                </a>
+              )}
+              {facebookUrl && (
+                <a
+                  href={facebookUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-blue-600 text-gray-200 hover:text-white flex items-center justify-center transition-colors"
+                  aria-label="Facebook"
+                >
+                  <Facebook className="w-5 h-5" />
+                </a>
+              )}
+              {linkedinUrl && (
+                <a
+                  href={linkedinUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-blue-700 text-gray-200 hover:text-white flex items-center justify-center transition-colors"
                   aria-label="LinkedIn"
                 >
                   <Linkedin className="w-5 h-5" />
                 </a>
               )}
-              {businessInfo?.social_media?.facebook && (
+              {instagramUrl && (
                 <a
-                  href={businessInfo.social_media.facebook}
+                  href={instagramUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-blue-600 flex items-center justify-center transition-colors"
-                  aria-label="Facebook"
+                  className="w-10 h-10 rounded-full bg-gray-800 hover:bg-pink-600 text-gray-200 hover:text-white flex items-center justify-center transition-colors"
+                  aria-label="Instagram"
                 >
-                  <Facebook className="w-5 h-5" />
+                  <Instagram className="w-5 h-5" />
                 </a>
               )}
             </div>
@@ -76,13 +110,18 @@ export default function Footer() {
                 </Link>
               </li>
               <li>
+                <Link to="/about" className="hover:text-blue-400 transition-colors">
+                  {language === 'ar' ? 'عن المنتدى' : 'About'}
+                </Link>
+              </li>
+              <li>
                 <Link to="/volunteer" className="hover:text-blue-400 transition-colors">
                   {language === 'ar' ? 'تطوع معنا' : 'Volunteer'}
                 </Link>
               </li>
               <li>
-                <Link to="/about" className="hover:text-blue-400 transition-colors">
-                  {language === 'ar' ? 'عن المنتدى' : 'About'}
+                <Link to="/privacy-policy" className="hover:text-blue-400 transition-colors">
+                  {language === 'ar' ? 'سياسة الخصوصية' : 'Privacy Policy'}
                 </Link>
               </li>
             </ul>
@@ -94,13 +133,18 @@ export default function Footer() {
             </h4>
             <ul className="space-y-2">
               <li>
+                <Link to="/news" className="hover:text-blue-400 transition-colors">
+                  {language === 'ar' ? 'الأخبار واللقاءات' : 'News & Media'}
+                </Link>
+              </li>
+              <li>
                 <Link to="/briefings" className="hover:text-blue-400 transition-colors">
-                  {language === 'ar' ? 'الإحاطات والتقارير' : 'Briefings'}
+                  {language === 'ar' ? 'الإحاطات والتقارير' : 'Briefings & Reports'}
                 </Link>
               </li>
               <li>
                 <Link to="/activities" className="hover:text-blue-400 transition-colors">
-                  {language === 'ar' ? 'الأنشطة' : 'Activities'}
+                  {language === 'ar' ? 'الفعاليات' : 'Events'}
                 </Link>
               </li>
               <li>
@@ -120,12 +164,17 @@ export default function Footer() {
         </div>
 
         <div className="border-t border-gray-800 pt-8">
-          <div className="flex justify-center">
+          <div className={`flex flex-col sm:flex-row items-center justify-between gap-4 ${language === 'ar' ? 'sm:flex-row-reverse' : ''}`}>
             <p className="text-gray-400 text-sm text-center">
               {language === 'ar'
-                ? '© 2025 منتدى ريدان للعلاقات الاستراتيجية. جميع الحقوق محفوظة.'
-                : '© 2025 Raydan Forum for Strategic Relations. All rights reserved.'}
+                ? `© ${new Date().getFullYear()} منتدى ريدان للعلاقات الاستراتيجية. جميع الحقوق محفوظة.`
+                : `© ${new Date().getFullYear()} Raydan Forum for Strategic Relations. All rights reserved.`}
             </p>
+            <div className="flex items-center gap-4 text-sm text-gray-400">
+              <Link to="/privacy-policy" className="hover:text-white transition-colors">
+                {language === 'ar' ? 'سياسة الخصوصية وحماية البيانات' : 'Privacy & Data Protection Policy'}
+              </Link>
+            </div>
           </div>
         </div>
       </div>

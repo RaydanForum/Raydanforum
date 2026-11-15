@@ -24,7 +24,19 @@ export default function BusinessInfoPage() {
 
       if (error) throw error;
       if (data) {
-        setBusinessInfo(data);
+        const social = { ...(data.social_media || {}) };
+        if (
+          social.linkedin &&
+          (social.linkedin.includes('youtube.com') || social.linkedin.includes('youtu.be')) &&
+          !social.youtube
+        ) {
+          social.youtube = social.linkedin;
+          social.linkedin = '';
+        }
+        setBusinessInfo({
+          ...data,
+          social_media: social,
+        });
       }
     } catch (error) {
       console.error('Error fetching business info:', error);
@@ -352,15 +364,19 @@ export default function BusinessInfoPage() {
             </div>
 
             <div className="space-y-4">
+              <p className="text-xs text-gray-500">
+                ملاحظة: أي منصة يُترك رابطها فارغاً لن تظهر أيقونتها في الموقع.
+              </p>
+
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Twitter
+                  YouTube (يوتيوب)
                 </label>
                 <input
                   type="url"
-                  value={businessInfo?.social_media?.twitter || ''}
-                  onChange={(e) => updateSocialMedia('twitter', e.target.value)}
-                  placeholder="https://twitter.com/raydanforum"
+                  value={businessInfo?.social_media?.youtube || ''}
+                  onChange={(e) => updateSocialMedia('youtube', e.target.value)}
+                  placeholder="https://www.youtube.com/@RaydanForum"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
                   dir="ltr"
                 />
@@ -368,7 +384,35 @@ export default function BusinessInfoPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  LinkedIn
+                  X / Twitter (إكس / تويتر)
+                </label>
+                <input
+                  type="url"
+                  value={businessInfo?.social_media?.twitter || ''}
+                  onChange={(e) => updateSocialMedia('twitter', e.target.value)}
+                  placeholder="https://x.com/RaydanForum"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
+                  dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  Facebook (فيسبوك)
+                </label>
+                <input
+                  type="url"
+                  value={businessInfo?.social_media?.facebook || ''}
+                  onChange={(e) => updateSocialMedia('facebook', e.target.value)}
+                  placeholder="https://facebook.com/raydanforum"
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
+                  dir="ltr"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  LinkedIn (لينكدإن - اختياري)
                 </label>
                 <input
                   type="url"
@@ -382,13 +426,13 @@ export default function BusinessInfoPage() {
 
               <div>
                 <label className="block text-sm font-medium text-gray-700 mb-2">
-                  Facebook
+                  Instagram (إنستغرام - اختياري)
                 </label>
                 <input
                   type="url"
-                  value={businessInfo?.social_media?.facebook || ''}
-                  onChange={(e) => updateSocialMedia('facebook', e.target.value)}
-                  placeholder="https://facebook.com/raydanforum"
+                  value={businessInfo?.social_media?.instagram || ''}
+                  onChange={(e) => updateSocialMedia('instagram', e.target.value)}
+                  placeholder="https://instagram.com/raydanforum"
                   className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500"
                   dir="ltr"
                 />

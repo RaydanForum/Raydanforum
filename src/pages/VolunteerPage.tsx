@@ -1,7 +1,9 @@
 import { Heart, Send, Upload, Loader2, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import { supabase } from '../lib/supabase';
+import SEOHead from '../components/SEOHead';
 
 const volunteerAreas = [
   { value: 'content_writing', ar: 'كتابة محتوى', en: 'Content Writing' },
@@ -119,6 +121,7 @@ export default function VolunteerPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
+      <SEOHead pagePath="/volunteer" />
       <div
         className="relative h-80 lg:h-96 overflow-hidden"
         style={{
@@ -317,9 +320,29 @@ export default function VolunteerPage() {
                 className="mt-1 w-4 h-4 text-teal-600 border-gray-300 rounded focus:ring-teal-500"
               />
               <span className="text-sm text-gray-700">
-                {language === 'ar'
-                  ? 'أوافق على الاحتفاظ ببياناتي لغرض التواصل بشأن التطوع'
-                  : 'I agree to data storage for volunteering contact'}
+                {language === 'ar' ? (
+                  <>
+                    أوافق على الاحتفاظ ببياناتي لغرض التواصل بشأن التطوع وفقاً لـ{' '}
+                    <Link
+                      to="/privacy-policy"
+                      target="_blank"
+                      className="text-teal-700 font-semibold underline hover:text-teal-800"
+                    >
+                      سياسة الخصوصية
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    I agree to data storage for volunteering contact in accordance with our{' '}
+                    <Link
+                      to="/privacy-policy"
+                      target="_blank"
+                      className="text-teal-700 font-semibold underline hover:text-teal-800"
+                    >
+                      Privacy Policy
+                    </Link>
+                  </>
+                )}
               </span>
             </label>
 

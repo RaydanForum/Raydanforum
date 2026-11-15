@@ -203,9 +203,14 @@ export default function AboutPage() {
                         <h3 className="text-lg font-bold text-gray-900 mb-1">
                           {language === 'ar' ? member.name_ar : member.name_en}
                         </h3>
-                        <p className="text-sm text-teal-600 font-medium">
+                        <p className="text-sm text-teal-600 font-medium mb-2">
                           {language === 'ar' ? member.position_ar : member.position_en}
                         </p>
+                        {(language === 'ar' ? member.bio_ar : member.bio_en) && (
+                          <p className="text-xs text-gray-600 leading-relaxed line-clamp-3">
+                            {language === 'ar' ? member.bio_ar : member.bio_en}
+                          </p>
+                        )}
                       </div>
                     </div>
                   ))}

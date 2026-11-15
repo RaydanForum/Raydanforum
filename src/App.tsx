@@ -6,6 +6,8 @@ import ScrollToTop from './components/ScrollToTop';
 import Header from './components/Header';
 import Footer from './components/Footer';
 import HomePage from './pages/HomePage';
+import NewsPage from './pages/NewsPage';
+import NewsDetailPage from './pages/NewsDetailPage';
 import ActivitiesPage from './pages/ActivitiesPage';
 import ActivityDetailPage from './pages/ActivityDetailPage';
 import BriefingsPage from './pages/BriefingsPage';
@@ -13,11 +15,13 @@ import BriefingDetailPage from './pages/BriefingDetailPage';
 import MembershipPage from './pages/MembershipPage';
 import VolunteerPage from './pages/VolunteerPage';
 import AboutPage from './pages/AboutPage';
+import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
 
 import LoginPage from './pages/admin/LoginPage';
 import DashboardPage from './pages/admin/DashboardPage';
 import HomeContentPage from './pages/admin/HomeContentPage';
 import SiteSettingsPage from './pages/admin/SiteSettingsPage';
+import NewsAdminPage from './pages/admin/NewsAdminPage';
 import AdminBriefingsPage from './pages/admin/BriefingsPage';
 import AdminActivitiesPage from './pages/admin/ActivitiesPage';
 import TeamPage from './pages/admin/TeamPage';
@@ -56,6 +60,14 @@ function AppContent() {
           element={
             <ProtectedRoute>
               <SiteSettingsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/news"
+          element={
+            <ProtectedRoute>
+              <NewsAdminPage />
             </ProtectedRoute>
           }
         />
@@ -124,6 +136,30 @@ function AppContent() {
               <Header />
               <main>
                 <HomePage />
+              </main>
+              <Footer />
+            </div>
+          }
+        />
+        <Route
+          path="/news"
+          element={
+            <div className="min-h-screen bg-white" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+              <Header />
+              <main>
+                <NewsPage />
+              </main>
+              <Footer />
+            </div>
+          }
+        />
+        <Route
+          path="/news/:id"
+          element={
+            <div className="min-h-screen bg-white" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+              <Header />
+              <main>
+                <NewsDetailPage />
               </main>
               <Footer />
             </div>
@@ -208,6 +244,18 @@ function AppContent() {
               <Header />
               <main>
                 <AboutPage />
+              </main>
+              <Footer />
+            </div>
+          }
+        />
+        <Route
+          path="/privacy-policy"
+          element={
+            <div className="min-h-screen bg-white" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+              <Header />
+              <main>
+                <PrivacyPolicyPage />
               </main>
               <Footer />
             </div>

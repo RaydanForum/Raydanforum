@@ -10,6 +10,7 @@ interface SEOHeadProps {
   description?: string;
   keywords?: string[];
   ogImage?: string;
+  image?: string;
   structuredData?: Record<string, unknown>[];
 }
 
@@ -19,6 +20,7 @@ export default function SEOHead({
   description,
   keywords,
   ogImage,
+  image,
   structuredData = [],
 }: SEOHeadProps) {
   const { language } = useLanguage();
@@ -31,7 +33,7 @@ export default function SEOHead({
     const pageTitle = title || (seoMetadata ? (isArabic ? seoMetadata.title_ar : seoMetadata.title) : 'Raydan Forum');
     const pageDescription = description || (seoMetadata ? (isArabic ? seoMetadata.description_ar : seoMetadata.description) : '');
     const pageKeywords = keywords || seoMetadata?.keywords || [];
-    const pageOGImage = ogImage || seoMetadata?.og_image || '/raydan-logo.png';
+    const pageOGImage = ogImage || image || seoMetadata?.og_image || '/raydan-logo.png';
 
     document.title = pageTitle;
 
@@ -104,7 +106,7 @@ function updateLinkTag(rel: string, href: string) {
 }
 
 function updateStructuredData(id: string, data: Record<string, unknown>) {
-  let script = document.getElementById(id);
+  let script = document.getElementById(id) as HTMLScriptElement | null;
 
   if (!script) {
     script = document.createElement('script');

@@ -15,7 +15,8 @@ import {
   Home,
   Settings,
   Building2,
-  Heart
+  Heart,
+  Newspaper
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -46,6 +47,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       label: 'محتوى الصفحة الرئيسية',
     },
     {
+      path: '/admin/news',
+      icon: Newspaper,
+      label: 'الأخبار واللقاءات',
+    },
+    {
       path: '/admin/briefings',
       icon: FileText,
       label: 'الإحاطات',
@@ -53,7 +59,7 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
     {
       path: '/admin/activities',
       icon: Calendar,
-      label: 'الأنشطة',
+      label: 'الفعاليات',
     },
     {
       path: '/admin/team',

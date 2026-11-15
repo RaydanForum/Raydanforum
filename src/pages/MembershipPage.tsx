@@ -1,5 +1,6 @@
 import { CheckCircle, Send, Users, User, Building2, Upload, Loader2, Shield, X } from 'lucide-react';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import { supabase } from '../lib/supabase';
 import SEOHead from '../components/SEOHead';
@@ -491,9 +492,29 @@ export default function MembershipPage() {
                         className="mt-1 w-4 h-4 text-amber-600 border-gray-300 rounded focus:ring-amber-500"
                       />
                       <span className="text-sm text-gray-700">
-                        {language === 'ar'
-                          ? 'أوافق على حفظ بياناتي لغرض التواصل بخصوص العضوية'
-                          : 'I agree to data storage for membership communication'}
+                        {language === 'ar' ? (
+                          <>
+                            أوافق على حفظ بياناتي لغرض التواصل بخصوص العضوية وفقاً لـ{' '}
+                            <Link
+                              to="/privacy-policy"
+                              target="_blank"
+                              className="text-amber-700 font-semibold underline hover:text-amber-800"
+                            >
+                              سياسة الخصوصية
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            I agree to data storage for membership communication in accordance with our{' '}
+                            <Link
+                              to="/privacy-policy"
+                              target="_blank"
+                              className="text-amber-700 font-semibold underline hover:text-amber-800"
+                            >
+                              Privacy Policy
+                            </Link>
+                          </>
+                        )}
                       </span>
                     </label>
                   </div>

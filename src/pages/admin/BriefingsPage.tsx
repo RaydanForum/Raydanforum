@@ -12,18 +12,26 @@ import {
   Loader2,
   Upload,
   X,
+  FileUp,
+  CheckCircle2,
 } from 'lucide-react';
 import PostImagesManager from '../../components/admin/PostImagesManager';
+import { parseBriefingPdfs, serializeBriefingPdfs } from '../../lib/briefingPdfs';
 
 interface Briefing {
   id: string;
   title_ar: string;
   title_en: string;
+  content_ar: string;
+  content_en: string;
   excerpt_ar: string;
+  excerpt_en: string;
   category_ar: string;
   category_en: string;
   author_ar: string;
+  author_en: string;
   featured_image: string;
+  pdf_url: string | null;
   is_featured: boolean;
   views_count: number;
   published_at: string;
@@ -110,7 +118,7 @@ export default function BriefingsPage() {
           <div>
             <h1 className="text-2xl font-bold text-gray-900">إدارة الإحاطات</h1>
             <p className="text-gray-600 mt-1">
-              إضافة وتعديل الإحاطات والدراسات البحثية
+              إضافة وتعديل الإحاطات والتقارير والدراسات البحثية
             </p>
           </div>
           <button
@@ -158,68 +166,81 @@ export default function BriefingsPage() {
           </div>
         ) : (
           <div className="grid gap-6">
-            {filteredBriefings.map((briefing) => (
-              <div
-                key={briefing.id}
-                className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition"
-              >
-                <div className="flex gap-6">
-                  <img
-                    src={briefing.featured_image}
-                    alt={briefing.title_ar}
-                    className="w-32 h-32 object-cover rounded-lg flex-shrink-0"
-                  />
-                  <div className="flex-1 min-w-0">
-                    <div className="flex items-start justify-between gap-4 mb-3">
-                      <div className="flex-1">
-                        <div className="flex items-center gap-2 mb-2">
-                          <h3 className="text-lg font-semibold text-gray-900">
-                            {briefing.title_ar}
-                          </h3>
-                          {briefing.is_featured && (
-                            <Star className="w-5 h-5 text-yellow-500 fill-yellow-500" />
-                          )}
+            {filteredBriefings.map((briefing) => {
+              const pdfs = parseBriefingPdfs(briefing.pdf_url);
+              return (
+                <div
+                  key={briefing.id}
+                  className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition"
+                >
+                  <div className="flex flex-col sm:flex-row gap-6">
+                    <img
+                      src={briefing.featured_image}
+                      alt={briefing.title_ar}
+                      className="w-full sm:w-32 h-40 sm:h-32 object-cover rounded-lg flex-shrink-0 bg-gray-100"
+                    />
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start justify-between gap-4 mb-3">
+                        <div className="flex-1">
+                          <div className="flex items-center gap-2 mb-2">
+                            <h3 className="text-lg font-semibold text-gray-900">
+                              {briefing.title_ar}
+                            </h3>
+                            {briefing.is_featured && (
+                              <Star className="w-5 h-5 text-yellow-500 fill-yellow-500" />
+                            )}
+                          </div>
+                          <p className="text-sm text-gray-500 mb-2">
+                            {briefing.title_en}
+                          </p>
+                          <p className="text-sm text-gray-700 line-clamp-2">
+                            {briefing.excerpt_ar}
+                          </p>
                         </div>
-                        <p className="text-sm text-gray-500 mb-2">
-                          {briefing.title_en}
-                        </p>
-                        <p className="text-sm text-gray-700 line-clamp-2">
-                          {briefing.excerpt_ar}
-                        </p>
+                        <div className="flex gap-2 flex-shrink-0">
+                          <button
+                            onClick={() => handleEdit(briefing)}
+                            className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
+                            title="تعديل"
+                          >
+                            <Edit className="w-5 h-5" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(briefing.id)}
+                            className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
+                            title="حذف"
+                          >
+                            <Trash2 className="w-5 h-5" />
+                          </button>
+                        </div>
                       </div>
-                      <div className="flex gap-2 flex-shrink-0">
-                        <button
-                          onClick={() => handleEdit(briefing)}
-                          className="p-2 text-blue-600 hover:bg-blue-50 rounded-lg transition"
-                          title="تعديل"
-                        >
-                          <Edit className="w-5 h-5" />
-                        </button>
-                        <button
-                          onClick={() => handleDelete(briefing.id)}
-                          className="p-2 text-red-600 hover:bg-red-50 rounded-lg transition"
-                          title="حذف"
-                        >
-                          <Trash2 className="w-5 h-5" />
-                        </button>
+                      <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
+                        <span className="flex items-center gap-1">
+                          <Calendar className="w-4 h-4" />
+                          {new Date(briefing.published_at).toLocaleDateString('ar-SA')}
+                        </span>
+                        <span className="px-2 py-1 bg-gray-100 rounded text-xs">
+                          {briefing.category_ar}
+                        </span>
+                        <span className="text-gray-500">
+                          بواسطة: {briefing.author_ar}
+                        </span>
+                        {pdfs.ar && (
+                          <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-xs">
+                            PDF عربي
+                          </span>
+                        )}
+                        {pdfs.en && (
+                          <span className="px-2 py-0.5 bg-blue-50 text-blue-700 border border-blue-200 rounded text-xs">
+                            PDF إنجليزي
+                          </span>
+                        )}
                       </div>
-                    </div>
-                    <div className="flex items-center gap-4 text-sm text-gray-600">
-                      <span className="flex items-center gap-1">
-                        <Calendar className="w-4 h-4" />
-                        {new Date(briefing.published_at).toLocaleDateString('ar-SA')}
-                      </span>
-                      <span className="px-2 py-1 bg-gray-100 rounded text-xs">
-                        {briefing.category_ar}
-                      </span>
-                      <span className="text-gray-500">
-                        بواسطة: {briefing.author_ar}
-                      </span>
                     </div>
                   </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>
@@ -234,8 +255,12 @@ function BriefingForm({
   briefing: Briefing | null;
   onClose: () => void;
 }) {
+  const initialPdfs = parseBriefingPdfs(briefing?.pdf_url);
+
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadingPdfAr, setUploadingPdfAr] = useState(false);
+  const [uploadingPdfEn, setUploadingPdfEn] = useState(false);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string>(briefing?.featured_image || '');
   const [formData, setFormData] = useState({
@@ -250,7 +275,8 @@ function BriefingForm({
     category_ar: briefing?.category_ar || '',
     category_en: briefing?.category_en || '',
     featured_image: briefing?.featured_image || '',
-    pdf_url: briefing?.pdf_url || '',
+    pdf_ar: initialPdfs.ar,
+    pdf_en: initialPdfs.en,
     is_featured: briefing?.is_featured || false,
     published_at: briefing?.published_at
       ? new Date(briefing.published_at).toISOString().split('T')[0]
@@ -288,6 +314,63 @@ function BriefingForm({
   const removeImage = () => {
     setImageFile(null);
     setImagePreview('');
+  };
+
+  const handlePdfUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    lang: 'ar' | 'en'
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (file.type !== 'application/pdf' && !file.name.toLowerCase().endsWith('.pdf')) {
+      alert('يرجى اختيار ملف بصيغة PDF فقط.');
+      e.target.value = '';
+      return;
+    }
+
+    const maxSize = 25 * 1024 * 1024; // 25MB
+    if (file.size > maxSize) {
+      alert(
+        `حجم ملف PDF كبير جداً (${(file.size / (1024 * 1024)).toFixed(2)} ميجابايت).\nالحد الأقصى للرفع المباشر هو 25 ميجابايت، أو يمكنك وضع رابط خارجي (مثل Google Drive).`
+      );
+      e.target.value = '';
+      return;
+    }
+
+    const setUploadingState = lang === 'ar' ? setUploadingPdfAr : setUploadingPdfEn;
+    setUploadingState(true);
+
+    try {
+      const safeRandom = Math.random().toString(36).substring(2, 10);
+      const filePath = `briefing-pdfs/${lang}-${Date.now()}-${safeRandom}.pdf`;
+
+      const { error: uploadError } = await supabase.storage
+        .from('post-images')
+        .upload(filePath, file, {
+          contentType: 'application/pdf',
+          upsert: false,
+        });
+
+      if (uploadError) {
+        console.error('PDF upload error:', uploadError);
+        throw new Error(uploadError.message || 'فشل رفع ملف PDF');
+      }
+
+      const { data } = supabase.storage.from('post-images').getPublicUrl(filePath);
+
+      if (lang === 'ar') {
+        setFormData((prev) => ({ ...prev, pdf_ar: data.publicUrl }));
+      } else {
+        setFormData((prev) => ({ ...prev, pdf_en: data.publicUrl }));
+      }
+    } catch (err: any) {
+      console.error('Error uploading PDF:', err);
+      alert(`تعذر رفع ملف PDF:\n${err?.message || 'خطأ غير معروف'}`);
+    } finally {
+      setUploadingState(false);
+      e.target.value = '';
+    }
   };
 
   const uploadImage = async (): Promise<string> => {
@@ -347,10 +430,22 @@ function BriefingForm({
       }
 
       const imageUrl = await uploadImage();
+      const serializedPdfUrl = serializeBriefingPdfs(formData.pdf_ar, formData.pdf_en);
 
       const data = {
-        ...formData,
+        title_ar: formData.title_ar,
+        title_en: formData.title_en,
+        content_ar: formData.content_ar,
+        content_en: formData.content_en,
+        excerpt_ar: formData.excerpt_ar,
+        excerpt_en: formData.excerpt_en,
+        author_ar: formData.author_ar,
+        author_en: formData.author_en,
+        category_ar: formData.category_ar,
+        category_en: formData.category_en,
         featured_image: imageUrl,
+        pdf_url: serializedPdfUrl,
+        is_featured: formData.is_featured,
         published_at: pubDate.toISOString(),
       };
 
@@ -570,17 +665,132 @@ function BriefingForm({
             )}
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-2">
-              رابط PDF (اختياري)
-            </label>
-            <input
-              type="url"
-              value={formData.pdf_url}
-              onChange={(e) => setFormData({ ...formData, pdf_url: e.target.value })}
-              placeholder="https://example.com/document.pdf"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-            />
+          {/* Dual PDF Report Fields (Arabic & English) with Direct Upload or External Link */}
+          <div className="bg-emerald-50/50 border border-emerald-200 rounded-xl p-5 space-y-5">
+            <div>
+              <h3 className="text-base font-bold text-gray-900 mb-1">
+                ملفات التقرير (PDF) — النسخة العربية والإنجليزية
+              </h3>
+              <p className="text-xs text-gray-600">
+                يمكنك رفع ملف التقرير (PDF) مباشرة على الخادم السحابي (لن يسبب أي ثقل على الموقع لأنه لا يُحمّل إلا عند نقر الزائر على زر التحميل)، أو لصق رابط خارجي مباشرة (مثل Google Drive).
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Arabic PDF */}
+              <div className="bg-white p-4 rounded-lg border border-gray-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-semibold text-gray-800">
+                    ملف التقرير بالعربية (PDF)
+                  </label>
+                  {formData.pdf_ar && (
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      مرفق
+                    </span>
+                  )}
+                </div>
+
+                <input
+                  type="url"
+                  value={formData.pdf_ar}
+                  onChange={(e) => setFormData({ ...formData, pdf_ar: e.target.value })}
+                  placeholder="https://... رابط ملف التقرير العربي"
+                  className="w-full px-3.5 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  dir="ltr"
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 bg-emerald-600 text-white text-xs font-medium rounded-lg cursor-pointer hover:bg-emerald-700 transition">
+                    {uploadingPdfAr ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>جاري رفع الملف...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileUp className="w-4 h-4" />
+                        <span>رفع ملف PDF عربي مباشر</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      onChange={(e) => handlePdfUpload(e, 'ar')}
+                      disabled={uploadingPdfAr}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {formData.pdf_ar && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, pdf_ar: '' })}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      إزالة الرابط
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {/* English PDF */}
+              <div className="bg-white p-4 rounded-lg border border-gray-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <label className="block text-sm font-semibold text-gray-800">
+                    ملف التقرير بالإنجليزية (English PDF)
+                  </label>
+                  {formData.pdf_en && (
+                    <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium">
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      مرفق
+                    </span>
+                  )}
+                </div>
+
+                <input
+                  type="url"
+                  value={formData.pdf_en}
+                  onChange={(e) => setFormData({ ...formData, pdf_en: e.target.value })}
+                  placeholder="https://... English Report PDF URL"
+                  className="w-full px-3.5 py-2 text-sm border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  dir="ltr"
+                />
+
+                <div className="flex items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 px-3.5 py-2 bg-teal-600 text-white text-xs font-medium rounded-lg cursor-pointer hover:bg-teal-700 transition">
+                    {uploadingPdfEn ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        <span>جاري رفع الملف...</span>
+                      </>
+                    ) : (
+                      <>
+                        <FileUp className="w-4 h-4" />
+                        <span>رفع ملف PDF إنجليزي مباشر</span>
+                      </>
+                    )}
+                    <input
+                      type="file"
+                      accept="application/pdf,.pdf"
+                      onChange={(e) => handlePdfUpload(e, 'en')}
+                      disabled={uploadingPdfEn}
+                      className="hidden"
+                    />
+                  </label>
+
+                  {formData.pdf_en && (
+                    <button
+                      type="button"
+                      onClick={() => setFormData({ ...formData, pdf_en: '' })}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      إزالة الرابط
+                    </button>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
 
           {briefing && (
@@ -618,7 +828,7 @@ function BriefingForm({
           <div className="flex items-center gap-4 pt-6 border-t border-gray-200">
             <button
               type="submit"
-              disabled={loading || uploading}
+              disabled={loading || uploading || uploadingPdfAr || uploadingPdfEn}
               className="flex-1 px-6 py-3 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {loading || uploading ? (
@@ -633,7 +843,7 @@ function BriefingForm({
             <button
               type="button"
               onClick={onClose}
-              disabled={loading || uploading}
+              disabled={loading || uploading || uploadingPdfAr || uploadingPdfEn}
               className="px-6 py-3 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition disabled:opacity-50"
             >
               إلغاء

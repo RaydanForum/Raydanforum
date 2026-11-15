@@ -7,7 +7,7 @@ import { supabase } from '../lib/supabase';
 export default function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [logoUrl, setLogoUrl] = useState('/raydan-logo.png');
-  const { language, toggleLanguage, t } = useLanguage();
+  const { language, toggleLanguage } = useLanguage();
   const location = useLocation();
 
   useEffect(() => {
@@ -29,7 +29,8 @@ export default function Header() {
     fetchLogo();
   }, []);
 
-  const isActive = (path: string) => location.pathname === path;
+  const isActive = (path: string) =>
+    path === '/' ? location.pathname === '/' : location.pathname.startsWith(path);
 
   return (
     <header className="bg-white shadow-sm sticky top-0 z-50 backdrop-blur-lg bg-white/95">
@@ -61,12 +62,15 @@ export default function Header() {
             />
           </Link>
 
-          <nav className={`hidden lg:flex items-center ${language === 'ar' ? 'space-x-8 space-x-reverse' : 'space-x-8'}`}>
+          <nav className={`hidden lg:flex items-center ${language === 'ar' ? 'space-x-7 space-x-reverse' : 'space-x-7'}`}>
             <Link to="/" className={`transition-colors font-medium whitespace-nowrap ${isActive('/') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
               {language === 'ar' ? 'الرئيسية' : 'Home'}
             </Link>
+            <Link to="/news" className={`transition-colors font-medium whitespace-nowrap ${isActive('/news') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
+              {language === 'ar' ? 'الأخبار' : 'News'}
+            </Link>
             <Link to="/activities" className={`transition-colors font-medium whitespace-nowrap ${isActive('/activities') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
-              {language === 'ar' ? 'الأنشطة' : 'Activities'}
+              {language === 'ar' ? 'الفعاليات' : 'Events'}
             </Link>
             <Link to="/briefings" className={`transition-colors font-medium whitespace-nowrap ${isActive('/briefings') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
               {language === 'ar' ? 'الإحاطات' : 'Briefings'}
@@ -102,8 +106,11 @@ export default function Header() {
               <Link to="/" onClick={() => setIsMenuOpen(false)} className={`transition-colors font-medium py-2 ${isActive('/') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
                 {language === 'ar' ? 'الرئيسية' : 'Home'}
               </Link>
+              <Link to="/news" onClick={() => setIsMenuOpen(false)} className={`transition-colors font-medium py-2 ${isActive('/news') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
+                {language === 'ar' ? 'الأخبار' : 'News'}
+              </Link>
               <Link to="/activities" onClick={() => setIsMenuOpen(false)} className={`transition-colors font-medium py-2 ${isActive('/activities') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
-                {language === 'ar' ? 'الأنشطة' : 'Activities'}
+                {language === 'ar' ? 'الفعاليات' : 'Events'}
               </Link>
               <Link to="/briefings" onClick={() => setIsMenuOpen(false)} className={`transition-colors font-medium py-2 ${isActive('/briefings') ? 'text-blue-600' : 'text-gray-700 hover:text-blue-600'}`}>
                 {language === 'ar' ? 'الإحاطات' : 'Briefings'}

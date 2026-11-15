@@ -139,14 +139,19 @@ export default function BriefingsPage() {
               style={{ animationDelay: `${index * 100}ms` }}
             >
               <div className="flex flex-col md:flex-row">
-                <div className="md:w-1/3 h-64 relative overflow-hidden">
+                <div className="md:w-1/3 h-64 relative overflow-hidden bg-slate-900 flex items-center justify-center">
+                  <img
+                    src={briefing.featured_image}
+                    alt=""
+                    aria-hidden="true"
+                    className="absolute inset-0 w-full h-full object-cover blur-xl opacity-50 scale-110"
+                  />
                   <img
                     src={briefing.featured_image}
                     alt={language === 'ar' ? briefing.title_ar : briefing.title_en}
-                    className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                    className="relative w-full h-full object-contain z-10 p-2 group-hover:scale-105 transition-transform duration-500"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/50 to-transparent"></div>
-                  <div className={`absolute top-4 ${language === 'ar' ? 'right-4' : 'left-4'}`}>
+                  <div className={`absolute top-4 z-20 ${language === 'ar' ? 'right-4' : 'left-4'}`}>
                     <span className="px-3 py-1 bg-emerald-600 text-white text-sm rounded-full font-medium shadow-lg">
                       {language === 'ar' ? briefing.category_ar : briefing.category_en}
                     </span>

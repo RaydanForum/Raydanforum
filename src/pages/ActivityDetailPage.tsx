@@ -4,6 +4,9 @@ import { Calendar, MapPin, Clock, ArrowLeft, ArrowRight, ExternalLink, Loader2 }
 import { useLanguage } from '../contexts/LanguageContext';
 import { supabase } from '../lib/supabase';
 import ImageGallery from '../components/ImageGallery';
+import LinkifiedText from '../components/LinkifiedText';
+import { formatActivityDate, formatActivityTime, isActivityUpcoming } from '../lib/dateUtils';
+import SEOHead from '../components/SEOHead';
 
 type Activity = {
   id: string;
@@ -58,20 +61,7 @@ export default function ActivityDetailPage() {
     }
   };
 
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString(language === 'ar' ? 'ar-EG' : 'en-GB', {
-      year: 'numeric',
-      month: 'long',
-      day: 'numeric'
-    });
-  };
-
-  const formatTime = (dateString: string) => {
-    return new Date(dateString).toLocaleTimeString(language === 'ar' ? 'ar-EG' : 'en-GB', {
-      hour: '2-digit',
-      minute: '2-digit'
-    });
-  };
+  const locale = language === 'ar' ? 'ar-EG' : 'en-GB';
 
   if (loading) {
     return (
@@ -87,10 +77,12 @@ export default function ActivityDetailPage() {
         <div className="text-center">
           <Calendar className="w-16 h-16 text-gray-300 mx-auto mb-4" />
           <h2 className="text-2xl font-bold text-gray-900 mb-2">
-            {language === 'ar' ? 'النشاط غير موجود' : 'Activity not found'}
+            {language === 'ar' ? 'الفعالية غير موجودة' : 'Event not found'}
           </h2>
           <p className="text-gray-600 mb-6">
-            {language === 'ar' ? 'عذراً، لم نتمكن من العثور على النشاط المطلوب' : 'Sorry, we could not find the requested activity'}
+            {language === 'ar'
+              ? 'عذراً، لم نتمكن من العثور على الفعالية المطلوبة'
+              : 'Sorry, we could not find the requested event'}
           </p>
           <Link
             to="/activities"
@@ -99,15 +91,26 @@ export default function ActivityDetailPage() {
             }`}
           >
             {language === 'ar' ? <ArrowRight className="w-5 h-5" /> : <ArrowLeft className="w-5 h-5" />}
-            <span>{language === 'ar' ? 'العودة إلى الأنشطة' : 'Back to Activities'}</span>
+            <span>{language === 'ar' ? 'العودة إلى الفعاليات' : 'Back to Events'}</span>
           </Link>
         </div>
       </div>
     );
   }
 
+  const upcoming = isActivityUpcoming(activity.start_date, activity.end_date);
+  const startTimeStr = formatActivityTime(activity.start_date, locale);
+  const endTimeStr = formatActivityTime(activity.end_date, locale);
+
   return (
     <div className="min-h-screen bg-gray-50">
+      <SEOHead
+        pagePath={`/activities/${activity.id}`}
+        title={language === 'ar' ? `${activity.title_ar} | منتدى ريدان` : `${activity.title_en} | Raydan Forum`}
+        description={(language === 'ar' ? activity.description_ar : activity.description_en).slice(0, 160)}
+        ogImage={activity.featured_image}
+      />
+
       {/* Top Header Section */}
       <div className="bg-white border-b border-gray-200/80 pt-8 pb-10">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -122,16 +125,16 @@ export default function ActivityDetailPage() {
             ) : (
               <ArrowLeft className="w-4 h-4 group-hover:-translate-x-1 transition-transform" />
             )}
-            <span>{language === 'ar' ? 'العودة إلى الأنشطة' : 'Back to Activities'}</span>
+            <span>{language === 'ar' ? 'العودة إلى الفعاليات' : 'Back to Events'}</span>
           </Link>
 
           <div className="flex flex-wrap items-center gap-3 mb-4">
             <span className="px-3 py-1 bg-blue-50 text-blue-700 border border-blue-200 rounded-full text-xs font-semibold">
               {language === 'ar' ? activity.activity_type_ar : activity.activity_type_en}
             </span>
-            {activity.is_upcoming && (
+            {upcoming && (
               <span className="px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full text-xs font-semibold">
-                {language === 'ar' ? 'نشاط قادم' : 'Upcoming Event'}
+                {language === 'ar' ? 'فعالية قادمة' : 'Upcoming Event'}
               </span>
             )}
           </div>
@@ -143,12 +146,14 @@ export default function ActivityDetailPage() {
           <div className={`flex flex-wrap items-center gap-4 text-sm text-gray-600 ${language === 'ar' ? 'flex-row-reverse' : ''}`}>
             <span className="inline-flex items-center gap-1.5 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
               <Calendar className="w-4 h-4 text-blue-600" />
-              <span>{formatDate(activity.start_date)}</span>
+              <span>{formatActivityDate(activity.start_date, locale)}</span>
             </span>
-            <span className="inline-flex items-center gap-1.5 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
-              <Clock className="w-4 h-4 text-blue-600" />
-              <span>{formatTime(activity.start_date)}</span>
-            </span>
+            {startTimeStr && (
+              <span className="inline-flex items-center gap-1.5 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
+                <Clock className="w-4 h-4 text-blue-600" />
+                <span>{startTimeStr}</span>
+              </span>
+            )}
             <span className="inline-flex items-center gap-1.5 bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-100">
               <MapPin className="w-4 h-4 text-blue-600" />
               <span>{language === 'ar' ? activity.location_ar : activity.location_en}</span>
@@ -160,14 +165,12 @@ export default function ActivityDetailPage() {
       {/* Featured Image Showcase Container */}
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
         <div className="relative w-full rounded-2xl overflow-hidden bg-slate-950 shadow-xl border border-gray-200/80 flex items-center justify-center min-h-[320px] max-h-[550px] lg:max-h-[620px]">
-          {/* Ambient blurred backdrop so the container always matches the image seamlessly */}
           <img
             src={activity.featured_image}
             alt=""
             aria-hidden="true"
             className="absolute inset-0 w-full h-full object-cover blur-2xl opacity-40 scale-125 pointer-events-none"
           />
-          {/* The full uncropped image shown in its true glory */}
           <img
             src={activity.featured_image}
             alt={language === 'ar' ? activity.title_ar : activity.title_en}
@@ -181,12 +184,14 @@ export default function ActivityDetailPage() {
           <div className="lg:col-span-2">
             <article className={`bg-white rounded-2xl shadow-lg p-8 lg:p-12 ${language === 'ar' ? 'text-right' : 'text-left'}`}>
               <h2 className="text-2xl font-bold text-gray-900 mb-6">
-                {language === 'ar' ? 'عن النشاط' : 'About the Activity'}
+                {language === 'ar' ? 'عن الفعالية' : 'About the Event'}
               </h2>
               <div className="prose prose-lg max-w-none" style={{ direction: language === 'ar' ? 'rtl' : 'ltr' }}>
-                {(language === 'ar' ? activity.description_ar : activity.description_en).split('\n').map((paragraph, index) => (
-                  paragraph.trim() ? <p key={index} className="mb-4 leading-relaxed text-gray-700">{paragraph}</p> : null
-                ))}
+                <LinkifiedText
+                  text={language === 'ar' ? activity.description_ar : activity.description_en}
+                  language={language}
+                  accentColor="blue"
+                />
               </div>
 
               <ImageGallery postId={activity.id} postType="activity" />
@@ -196,40 +201,44 @@ export default function ActivityDetailPage() {
           <div className="lg:col-span-1">
             <div className="bg-white rounded-2xl shadow-lg p-6 sticky top-8">
               <h3 className={`text-xl font-bold text-gray-900 mb-6 ${language === 'ar' ? 'text-right' : 'text-left'}`}>
-                {language === 'ar' ? 'تفاصيل النشاط' : 'Activity Details'}
+                {language === 'ar' ? 'تفاصيل الفعالية' : 'Event Details'}
               </h3>
 
               <div className="space-y-4">
                 <div className={`${language === 'ar' ? 'text-right' : 'text-left'}`}>
                   <div className={`flex items-center gap-2 text-gray-600 mb-2 ${language === 'ar' ? 'flex-row-reverse' : ''}`}>
-                    <Calendar className="w-5 h-5" />
+                    <Calendar className="w-5 h-5 text-blue-600" />
                     <span className="font-semibold">{language === 'ar' ? 'التاريخ' : 'Date'}</span>
                   </div>
-                  <p className="text-gray-900">{formatDate(activity.start_date)}</p>
+                  <p className="text-gray-900">{formatActivityDate(activity.start_date, locale)}</p>
                   {activity.end_date && (
                     <p className="text-sm text-gray-600 mt-1">
-                      {language === 'ar' ? 'ينتهي في: ' : 'Ends: '}{formatDate(activity.end_date)}
+                      {language === 'ar' ? 'ينتهي في: ' : 'Ends: '}
+                      {formatActivityDate(activity.end_date, locale)}
+                      {endTimeStr ? ` (${endTimeStr})` : ''}
                     </p>
                   )}
                 </div>
 
-                <div className={`${language === 'ar' ? 'text-right' : 'text-left'}`}>
-                  <div className={`flex items-center gap-2 text-gray-600 mb-2 ${language === 'ar' ? 'flex-row-reverse' : ''}`}>
-                    <Clock className="w-5 h-5" />
-                    <span className="font-semibold">{language === 'ar' ? 'الوقت' : 'Time'}</span>
+                {startTimeStr && (
+                  <div className={`${language === 'ar' ? 'text-right' : 'text-left'}`}>
+                    <div className={`flex items-center gap-2 text-gray-600 mb-2 ${language === 'ar' ? 'flex-row-reverse' : ''}`}>
+                      <Clock className="w-5 h-5 text-blue-600" />
+                      <span className="font-semibold">{language === 'ar' ? 'الوقت' : 'Time'}</span>
+                    </div>
+                    <p className="text-gray-900">{startTimeStr}</p>
                   </div>
-                  <p className="text-gray-900">{formatTime(activity.start_date)}</p>
-                </div>
+                )}
 
                 <div className={`${language === 'ar' ? 'text-right' : 'text-left'}`}>
                   <div className={`flex items-center gap-2 text-gray-600 mb-2 ${language === 'ar' ? 'flex-row-reverse' : ''}`}>
-                    <MapPin className="w-5 h-5" />
+                    <MapPin className="w-5 h-5 text-blue-600" />
                     <span className="font-semibold">{language === 'ar' ? 'الموقع' : 'Location'}</span>
                   </div>
                   <p className="text-gray-900">{language === 'ar' ? activity.location_ar : activity.location_en}</p>
                 </div>
 
-                {activity.registration_link && activity.is_upcoming && (
+                {activity.registration_link && upcoming && (
                   <div className="pt-4 border-t border-gray-200">
                     <a
                       href={activity.registration_link}
@@ -240,7 +249,7 @@ export default function ActivityDetailPage() {
                       }`}
                     >
                       <ExternalLink className="w-5 h-5" />
-                      <span>{language === 'ar' ? 'التسجيل في النشاط' : 'Register for Activity'}</span>
+                      <span>{language === 'ar' ? 'التسجيل في الفعالية' : 'Register for Event'}</span>
                     </a>
                   </div>
                 )}
@@ -257,7 +266,7 @@ export default function ActivityDetailPage() {
             }`}
           >
             {language === 'ar' ? <ArrowRight className="w-5 h-5" /> : <ArrowLeft className="w-5 h-5" />}
-            <span>{language === 'ar' ? 'عرض جميع الأنشطة' : 'View All Activities'}</span>
+            <span>{language === 'ar' ? 'عرض جميع الفعاليات' : 'View All Events'}</span>
           </Link>
         </div>
       </div>

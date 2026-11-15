@@ -4,6 +4,9 @@ import { Calendar, User, FileText, Download, ArrowLeft, ArrowRight, Loader2 } fr
 import { useLanguage } from '../contexts/LanguageContext';
 import { supabase } from '../lib/supabase';
 import ImageGallery from '../components/ImageGallery';
+import LinkifiedText from '../components/LinkifiedText';
+import SEOHead from '../components/SEOHead';
+import { parseBriefingPdfs } from '../lib/briefingPdfs';
 
 type Briefing = {
   id: string;
@@ -31,22 +34,23 @@ export default function BriefingDetailPage() {
 
   useEffect(() => {
     if (id) {
-      loadBriefing();
+      loadBriefing(id);
     }
   }, [id]);
 
-  const loadBriefing = async () => {
+  const loadBriefing = async (briefingId: string) => {
     try {
       const { data, error } = await supabase
         .from('briefings')
         .select('*')
-        .eq('id', id)
+        .eq('id', briefingId)
         .maybeSingle();
 
       if (error) throw error;
 
       if (data) {
         setBriefing(data);
+        supabase.rpc('increment_briefing_views', { briefing_id: briefingId }).then(() => {});
       } else {
         setError(true);
       }
@@ -91,8 +95,18 @@ export default function BriefingDetailPage() {
     );
   }
 
+  const pdfs = parseBriefingPdfs(briefing.pdf_url);
+  const hasAnyPdf = Boolean(pdfs.ar || pdfs.en);
+
   return (
     <div className="min-h-screen bg-gray-50">
+      <SEOHead
+        pagePath={`/briefings/${briefing.id}`}
+        title={language === 'ar' ? briefing.title_ar : briefing.title_en}
+        description={language === 'ar' ? briefing.excerpt_ar : briefing.excerpt_en}
+        image={briefing.featured_image}
+      />
+
       {/* Top Header Section */}
       <div className="bg-white border-b border-gray-200/80 pt-8 pb-10">
         <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -157,30 +171,59 @@ export default function BriefingDetailPage() {
       </div>
 
       <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        {briefing.pdf_url && (
-          <div className="mb-8">
-            <a
-              href={briefing.pdf_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={`inline-flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl font-semibold hover:from-emerald-700 hover:to-teal-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-1 ${
-                language === 'ar' ? 'flex-row-reverse' : ''
-              }`}
-            >
-              <Download className="w-5 h-5" />
-              <span>{language === 'ar' ? 'تحميل الملف الكامل (PDF)' : 'Download Full Report (PDF)'}</span>
-            </a>
+        {hasAnyPdf && (
+          <div className={`mb-8 flex flex-wrap items-center gap-4 ${language === 'ar' ? 'justify-start' : 'justify-start'}`}>
+            {pdfs.ar && (
+              <a
+                href={pdfs.ar}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-emerald-600 to-teal-600 text-white rounded-xl font-semibold hover:from-emerald-700 hover:to-teal-700 transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-0.5 ${
+                  language === 'ar' ? 'flex-row-reverse' : ''
+                }`}
+              >
+                <Download className="w-5 h-5" />
+                <span>
+                  {pdfs.en
+                    ? language === 'ar'
+                      ? 'تحميل التقرير باللغة العربية (PDF)'
+                      : 'Download Arabic Report (PDF)'
+                    : language === 'ar'
+                      ? 'تحميل الملف الكامل (PDF)'
+                      : 'Download Full Report (PDF)'}
+                </span>
+              </a>
+            )}
+
+            {pdfs.en && (
+              <a
+                href={pdfs.en}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={`inline-flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-slate-800 to-slate-900 text-white rounded-xl font-semibold hover:from-slate-900 hover:to-black transition-all duration-300 shadow-lg hover:shadow-xl hover:-translate-y-0.5 ${
+                  language === 'ar' ? 'flex-row-reverse' : ''
+                }`}
+              >
+                <Download className="w-5 h-5" />
+                <span>
+                  {language === 'ar'
+                    ? 'تحميل التقرير باللغة الإنجليزية (PDF)'
+                    : 'Download English Report (PDF)'}
+                </span>
+              </a>
+            )}
           </div>
         )}
 
         <article className={`bg-white rounded-2xl shadow-lg p-8 lg:p-12 ${language === 'ar' ? 'text-right' : 'text-left'}`}>
           <div
-            className="prose prose-lg max-w-none prose-headings:font-bold prose-a:text-emerald-600 hover:prose-a:text-emerald-700"
+            className="prose prose-lg max-w-none prose-headings:font-bold"
             style={{ direction: language === 'ar' ? 'rtl' : 'ltr' }}
           >
-            {(language === 'ar' ? briefing.content_ar : briefing.content_en).split('\n').map((paragraph, index) => (
-              paragraph.trim() ? <p key={index} className="mb-4 leading-relaxed text-gray-700">{paragraph}</p> : null
-            ))}
+            <LinkifiedText
+              text={language === 'ar' ? briefing.content_ar : briefing.content_en}
+              accentColor="emerald"
+            />
           </div>
 
           <ImageGallery postId={briefing.id} postType="briefing" />

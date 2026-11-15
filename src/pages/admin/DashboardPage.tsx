@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { supabase } from '../../lib/supabase';
-import { FileText, Calendar, Users, UserCircle2, TrendingUp, Eye } from 'lucide-react';
+import { FileText, Calendar, Users, UserCircle2, TrendingUp, Eye, Newspaper } from 'lucide-react';
 import AdminLayout from '../../components/admin/AdminLayout';
+import { formatActivityDate, isActivityUpcoming } from '../../lib/dateUtils';
 
 interface Stats {
+  newsCount: number;
   briefingsCount: number;
   activitiesCount: number;
   teamMembersCount: number;
@@ -14,6 +16,7 @@ interface Stats {
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats>({
+    newsCount: 0,
     briefingsCount: 0,
     activitiesCount: 0,
     teamMembersCount: 0,
@@ -22,7 +25,7 @@ export default function DashboardPage() {
   });
   const [loading, setLoading] = useState(true);
   const [recentBriefings, setRecentBriefings] = useState<any[]>([]);
-  const [upcomingActivities, setUpcomingActivities] = useState<any[]>([]);
+  const [recentActivities, setRecentActivities] = useState<any[]>([]);
 
   useEffect(() => {
     loadDashboardData();
@@ -31,13 +34,15 @@ export default function DashboardPage() {
   const loadDashboardData = async () => {
     try {
       const [
+        newsResult,
         briefingsResult,
         activitiesResult,
         teamResult,
         membershipResult,
         recentBriefingsResult,
-        upcomingActivitiesResult,
+        recentActivitiesResult,
       ] = await Promise.all([
+        supabase.from('articles').select('*', { count: 'exact', head: true }),
         supabase.from('briefings').select('views_count', { count: 'exact', head: false }),
         supabase.from('activities').select('*', { count: 'exact', head: true }),
         supabase.from('team_members').select('*', { count: 'exact', head: true }),
@@ -49,15 +54,15 @@ export default function DashboardPage() {
           .limit(5),
         supabase
           .from('activities')
-          .select('id, title_ar, start_date, activity_type_ar')
-          .eq('is_upcoming', true)
-          .order('start_date', { ascending: true })
+          .select('id, title_ar, start_date, end_date, activity_type_ar')
+          .order('start_date', { ascending: false })
           .limit(5),
       ]);
 
       const totalViews = briefingsResult.data?.reduce((sum, b) => sum + (b.views_count || 0), 0) || 0;
 
       setStats({
+        newsCount: newsResult.count || 0,
         briefingsCount: briefingsResult.count || 0,
         activitiesCount: activitiesResult.count || 0,
         teamMembersCount: teamResult.count || 0,
@@ -66,7 +71,7 @@ export default function DashboardPage() {
       });
 
       setRecentBriefings(recentBriefingsResult.data || []);
-      setUpcomingActivities(upcomingActivitiesResult.data || []);
+      setRecentActivities(recentActivitiesResult.data || []);
     } catch (error) {
       console.error('Error loading dashboard data:', error);
     } finally {
@@ -76,6 +81,13 @@ export default function DashboardPage() {
 
   const statCards = [
     {
+      label: 'الأخبار واللقاءات',
+      value: stats.newsCount,
+      icon: Newspaper,
+      color: 'bg-indigo-600',
+      link: '/admin/news',
+    },
+    {
       label: 'الإحاطات',
       value: stats.briefingsCount,
       icon: FileText,
@@ -83,7 +95,7 @@ export default function DashboardPage() {
       link: '/admin/briefings',
     },
     {
-      label: 'الأنشطة',
+      label: 'الفعاليات',
       value: stats.activitiesCount,
       icon: Calendar,
       color: 'bg-purple-500',
@@ -123,7 +135,7 @@ export default function DashboardPage() {
           <p className="text-gray-600">نظرة عامة على إحصائيات المنتدى</p>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
           {statCards.map((card) => {
             const Icon = card.icon;
             return (
@@ -152,7 +164,7 @@ export default function DashboardPage() {
             </div>
             <div>
               <p className="text-2xl font-bold text-gray-900">{stats.totalViews.toLocaleString()}</p>
-              <p className="text-sm text-gray-600">إجمالي المشاهدات</p>
+              <p className="text-sm text-gray-600">إجمالي مشاهدات الإحاطات</p>
             </div>
           </div>
         </div>
@@ -203,7 +215,7 @@ export default function DashboardPage() {
 
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-6">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">الأنشطة القادمة</h2>
+              <h2 className="text-lg font-semibold text-gray-900">أحدث الفعاليات</h2>
               <Link
                 to="/admin/activities"
                 className="text-sm text-emerald-600 hover:text-emerald-700 transition"
@@ -211,31 +223,45 @@ export default function DashboardPage() {
                 عرض الكل
               </Link>
             </div>
-            {upcomingActivities.length === 0 ? (
-              <p className="text-gray-500 text-center py-8">لا توجد أنشطة قادمة</p>
+            {recentActivities.length === 0 ? (
+              <p className="text-gray-500 text-center py-8">لا توجد فعاليات</p>
             ) : (
               <ul className="space-y-3">
-                {upcomingActivities.map((activity) => (
-                  <li
-                    key={activity.id}
-                    className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition"
-                  >
-                    <Calendar className="w-5 h-5 text-gray-400 mt-0.5 flex-shrink-0" />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-sm font-medium text-gray-900 truncate">
-                        {activity.title_ar}
-                      </p>
-                      <div className="flex items-center gap-3 mt-1">
-                        <p className="text-xs text-gray-500">
-                          {new Date(activity.start_date).toLocaleDateString('ar-SA')}
-                        </p>
-                        <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded">
-                          {activity.activity_type_ar}
-                        </span>
+                {recentActivities.map((activity) => {
+                  const upcoming = isActivityUpcoming(activity.start_date, activity.end_date);
+                  return (
+                    <li
+                      key={activity.id}
+                      className="flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 transition"
+                    >
+                      <Calendar className="w-5 h-5 text-gray-400 mt-0.5 flex-shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-gray-900 truncate">
+                            {activity.title_ar}
+                          </p>
+                          {upcoming && (
+                            <span className="text-[11px] bg-green-100 text-green-700 px-2 py-0.5 rounded-full flex-shrink-0">
+                              قادم
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-3 mt-1">
+                          <p className="text-xs text-gray-500">
+                            {formatActivityDate(activity.start_date, 'ar', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </p>
+                          <span className="text-xs bg-purple-50 text-purple-700 px-2 py-0.5 rounded">
+                            {activity.activity_type_ar}
+                          </span>
+                        </div>
                       </div>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </div>

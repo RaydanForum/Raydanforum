@@ -94,14 +94,19 @@ export default function BriefingsPreview() {
               className="group bg-white rounded-xl overflow-hidden shadow-md hover:shadow-2xl transition-all duration-500 border border-gray-100 hover:border-emerald-300 hover:-translate-y-2 cursor-pointer"
               style={{ animationDelay: `${index * 100}ms` }}
             >
-              <div className="relative h-56 overflow-hidden">
+              <div className="relative h-64 overflow-hidden bg-slate-900 flex items-center justify-center">
+                <img
+                  src={briefing.featured_image}
+                  alt=""
+                  aria-hidden="true"
+                  className="absolute inset-0 w-full h-full object-cover blur-xl opacity-50 scale-110"
+                />
                 <img
                   src={briefing.featured_image}
                   alt={language === 'ar' ? briefing.title_ar : briefing.title_en}
-                  className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
+                  className="relative w-full h-full object-contain z-10 p-2 group-hover:scale-105 transition-transform duration-500"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 to-transparent"></div>
-                <div className={`absolute top-4 ${language === 'ar' ? 'right-4' : 'left-4'}`}>
+                <div className={`absolute top-4 z-20 ${language === 'ar' ? 'right-4' : 'left-4'}`}>
                   <span className="px-3 py-1 bg-emerald-600 text-white text-sm rounded-full font-medium shadow-lg">
                     {language === 'ar' ? briefing.category_ar : briefing.category_en}
                   </span>
