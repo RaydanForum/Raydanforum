@@ -16,7 +16,8 @@ import {
   Settings,
   Building2,
   Heart,
-  Newspaper
+  Newspaper,
+  Mail
 } from 'lucide-react';
 
 interface AdminLayoutProps {
@@ -50,6 +51,11 @@ export default function AdminLayout({ children }: AdminLayoutProps) {
       path: '/admin/news',
       icon: Newspaper,
       label: 'الأخبار واللقاءات',
+    },
+    {
+      path: '/admin/newsletter',
+      icon: Mail,
+      label: 'النشرة البريدية والمشتركون',
     },
     {
       path: '/admin/briefings',

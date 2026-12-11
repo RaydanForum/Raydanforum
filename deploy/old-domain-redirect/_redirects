@@ -1,0 +1,4 @@
+# Permanent (301) redirect of every path to the official domain.
+# Used by hosts that support Netlify-style _redirects files; ignored elsewhere
+# (index.html / 404.html then redirect in the browser instead).
+/*  https://raydanforum.org/:splat  301!

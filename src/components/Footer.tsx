@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useLanguage } from '../contexts/LanguageContext';
 import { useBusinessInfo } from '../hooks/useBusinessInfo';
 import NAP from './NAP';
+import NewsletterSignup from './NewsletterSignup';
 
 export default function Footer() {
   const { language } = useLanguage();
@@ -22,6 +23,7 @@ export default function Footer() {
 
   return (
     <footer className="bg-gray-900 text-gray-300">
+      <NewsletterSignup />
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8 mb-8 ${language === 'ar' ? 'text-right' : 'text-left'}`}>
           <div>

@@ -1,0 +1,12 @@
+# Supabase
+.branches
+.temp
+
+# Local-only test data (test admin account, sample subscribers, local worker secret).
+# Never commit it and never apply it to production.
+seed.sql
+
+# dotenvx
+.env.keys
+.env.local
+.env.*.local
