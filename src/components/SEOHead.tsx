@@ -3,6 +3,9 @@ import { useLanguage } from '../contexts/LanguageContext';
 import { useBusinessInfo } from '../hooks/useBusinessInfo';
 import { useSEOMetadata } from '../hooks/useSEOMetadata';
 import { generateLocalBusinessSchema } from '../lib/seo';
+import { absoluteUrl, canonicalUrl as buildCanonicalUrl } from '../lib/site';
+
+const DEFAULT_OG_IMAGE = '/og-default.jpg';
 
 interface SEOHeadProps {
   pagePath: string;
@@ -33,7 +36,10 @@ export default function SEOHead({
     const pageTitle = title || (seoMetadata ? (isArabic ? seoMetadata.title_ar : seoMetadata.title) : 'Raydan Forum');
     const pageDescription = description || (seoMetadata ? (isArabic ? seoMetadata.description_ar : seoMetadata.description) : '');
     const pageKeywords = keywords || seoMetadata?.keywords || [];
-    const pageOGImage = ogImage || image || seoMetadata?.og_image || '/raydan-logo.png';
+    // Social networks need an absolute image URL.
+    const pageOGImage = absoluteUrl(ogImage || image || seoMetadata?.og_image || DEFAULT_OG_IMAGE);
+    // Always the official domain, even when served from an old host.
+    const canonicalUrl = seoMetadata?.canonical_url || buildCanonicalUrl(window.location.pathname);
 
     document.title = pageTitle;
 
@@ -42,15 +48,14 @@ export default function SEOHead({
     updateMetaTag('property', 'og:title', pageTitle);
     updateMetaTag('property', 'og:description', pageDescription);
     updateMetaTag('property', 'og:image', pageOGImage);
-    updateMetaTag('property', 'og:url', window.location.href);
-    updateMetaTag('property', 'og:type', 'website');
-    updateMetaTag('property', 'og:locale', isArabic ? 'ar_SA' : 'en_US');
+    updateMetaTag('property', 'og:url', canonicalUrl);
+    updateMetaTag('property', 'og:type', pagePath.startsWith('/news/') ? 'article' : 'website');
+    updateMetaTag('property', 'og:locale', isArabic ? 'ar_AR' : 'en_US');
     updateMetaTag('name', 'twitter:card', 'summary_large_image');
     updateMetaTag('name', 'twitter:title', pageTitle);
     updateMetaTag('name', 'twitter:description', pageDescription);
     updateMetaTag('name', 'twitter:image', pageOGImage);
 
-    const canonicalUrl = seoMetadata?.canonical_url || window.location.href.split('?')[0];
     updateLinkTag('canonical', canonicalUrl);
 
     const schemas: Record<string, unknown>[] = [...structuredData];
@@ -74,7 +79,7 @@ export default function SEOHead({
         elem.remove();
       }
     });
-  }, [pagePath, title, description, keywords, ogImage, language, businessInfo, seoMetadata, structuredData]);
+  }, [pagePath, title, description, keywords, ogImage, image, language, businessInfo, seoMetadata, structuredData]);
 
   return null;
 }

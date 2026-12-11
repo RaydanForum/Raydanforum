@@ -16,6 +16,7 @@ import MembershipPage from './pages/MembershipPage';
 import VolunteerPage from './pages/VolunteerPage';
 import AboutPage from './pages/AboutPage';
 import PrivacyPolicyPage from './pages/PrivacyPolicyPage';
+import UnsubscribePage from './pages/UnsubscribePage';
 
 import LoginPage from './pages/admin/LoginPage';
 import DashboardPage from './pages/admin/DashboardPage';
@@ -29,6 +30,7 @@ import ValuesPage from './pages/admin/ValuesPage';
 import MembershipApplicationsPage from './pages/admin/MembershipApplicationsPage';
 import VolunteerApplicationsPage from './pages/admin/VolunteerApplicationsPage';
 import BusinessInfoPage from './pages/admin/BusinessInfoPage';
+import NewsletterAdminPage from './pages/admin/NewsletterPage';
 
 function AppContent() {
   const { language } = useLanguage();
@@ -124,6 +126,14 @@ function AppContent() {
           element={
             <ProtectedRoute>
               <BusinessInfoPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/newsletter"
+          element={
+            <ProtectedRoute>
+              <NewsletterAdminPage />
             </ProtectedRoute>
           }
         />
@@ -256,6 +266,18 @@ function AppContent() {
               <Header />
               <main>
                 <PrivacyPolicyPage />
+              </main>
+              <Footer />
+            </div>
+          }
+        />
+        <Route
+          path="/unsubscribe"
+          element={
+            <div className="min-h-screen bg-white" dir={language === 'ar' ? 'rtl' : 'ltr'}>
+              <Header />
+              <main>
+                <UnsubscribePage />
               </main>
               <Footer />
             </div>

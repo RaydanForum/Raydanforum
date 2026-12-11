@@ -2,6 +2,10 @@
   RewriteEngine On
   RewriteBase /
 
+  # News pages: same site page, but with that news item's title, summary and
+  # image for social networks (Open Graph). See share/news.php.
+  RewriteRule ^news/([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})/?$ share/news.php?id=$1 [L,QSA]
+
   # Don't rewrite files or directories
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d

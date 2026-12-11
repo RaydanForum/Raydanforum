@@ -41,14 +41,17 @@ git push -u origin main
 #### الأسرار المطلوبة:
 
 **معلومات FTP:**
+> لا تكتب بيانات FTP الحقيقية في هذا الملف أو في أي ملف داخل المستودع؛ احصل عليها من
+> لوحة Hostinger (Files ← FTP Accounts) وضعها في GitHub Secrets فقط.
+
 - **Name:** `FTP_SERVER`
-  **Value:** `145.223.77.50`
+  **Value:** (عنوان خادم FTP من لوحة Hostinger)
 
 - **Name:** `FTP_USERNAME`
-  **Value:** `u292062174`
+  **Value:** (اسم مستخدم FTP من لوحة Hostinger)
 
 - **Name:** `FTP_PASSWORD`
-  **Value:** `RaydanForum11!!`
+  **Value:** (كلمة مرور FTP من لوحة Hostinger)
 
 - **Name:** `FTP_PORT`
   **Value:** `21`

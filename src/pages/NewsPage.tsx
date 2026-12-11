@@ -27,6 +27,7 @@ export default function NewsPage() {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [newsList, setNewsList] = useState<NewsItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [categories, setCategories] = useState<Array<{ id: string; title_ar: string; title_en: string }>>([
     { id: 'all', title_ar: 'الكل', title_en: 'All' },
   ]);
@@ -66,7 +67,9 @@ export default function NewsPage() {
         ...Array.from(categoryMap.values()),
       ]);
     } catch (error) {
+      // Do not show "no published news" when the request itself failed.
       console.error('Error loading news:', error);
+      setLoadFailed(true);
     } finally {
       setLoading(false);
     }
@@ -151,7 +154,29 @@ export default function NewsPage() {
             </div>
           )}
 
-          {filteredNews.length === 0 ? (
+          {loadFailed ? (
+            <div className="bg-white rounded-2xl shadow-sm border border-red-200 p-16 text-center">
+              <Newspaper className="w-16 h-16 text-red-200 mx-auto mb-4" />
+              <h3 className="text-xl font-bold text-gray-900 mb-2">
+                {language === 'ar' ? 'تعذر تحميل الأخبار' : 'Could not load the news'}
+              </h3>
+              <p className="text-gray-600 mb-6">
+                {language === 'ar'
+                  ? 'حدث خطأ أثناء تحميل الأخبار. يرجى تحديث الصفحة أو المحاولة لاحقاً.'
+                  : 'Something went wrong while loading the news. Please refresh or try again later.'}
+              </p>
+              <button
+                onClick={() => {
+                  setLoadFailed(false);
+                  setLoading(true);
+                  loadNews();
+                }}
+                className="px-6 py-2 bg-blue-700 text-white rounded-lg hover:bg-blue-800 transition-colors"
+              >
+                {language === 'ar' ? 'إعادة المحاولة' : 'Try again'}
+              </button>
+            </div>
+          ) : filteredNews.length === 0 ? (
             <div className="bg-white rounded-2xl shadow-sm border border-gray-200 p-16 text-center">
               <Newspaper className="w-16 h-16 text-gray-300 mx-auto mb-4" />
               <h3 className="text-xl font-bold text-gray-900 mb-2">

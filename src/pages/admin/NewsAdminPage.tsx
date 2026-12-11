@@ -11,7 +11,13 @@ import {
   Loader2,
   Upload,
   X,
+  Clock,
+  Send,
+  Ban,
+  Mail,
+  AlertCircle,
 } from 'lucide-react';
+import { kickNewsletterQueue, type ArticleCampaign } from '../../lib/newsletter';
 import PostImagesManager from '../../components/admin/PostImagesManager';
 import {
   buildNewsSlug,
@@ -38,7 +44,52 @@ interface NewsRecord {
   is_published: boolean;
   is_featured: boolean;
   published_at: string | null;
+  scheduled_for: string | null;
+  notify_subscribers: boolean;
   created_at: string;
+}
+
+type NewsStatus = 'published' | 'scheduled' | 'draft';
+
+function getNewsStatus(item: Pick<NewsRecord, 'is_published' | 'scheduled_for'>): NewsStatus {
+  if (item.is_published) return 'published';
+  return item.scheduled_for ? 'scheduled' : 'draft';
+}
+
+const STATUS_BADGE: Record<NewsStatus, { label: string; cls: string }> = {
+  published: { label: 'منشور', cls: 'bg-emerald-50 text-emerald-700' },
+  scheduled: { label: 'مجدول', cls: 'bg-amber-50 text-amber-700' },
+  draft: { label: 'مسودة', cls: 'bg-gray-100 text-gray-600' },
+};
+
+const CAMPAIGN_BADGE: Record<ArticleCampaign['status'], string> = {
+  queued: 'في انتظار الإرسال للمشتركين',
+  sending: 'جاري الإرسال للمشتركين',
+  sent: 'أُرسل للمشتركين',
+  failed: 'فشل الإرسال للمشتركين',
+  cancelled: 'أُلغي الإرسال',
+};
+
+const LOCAL_TIMEZONE = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function formatDateTime(iso: string): string {
+  return new Date(iso).toLocaleString('ar-EG', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/** "YYYY-MM-DDTHH:MM" in the browser's time zone, for <input type="datetime-local">. */
+function toLocalInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
 const PRESET_CATEGORIES = [
@@ -55,6 +106,9 @@ export default function NewsAdminPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showForm, setShowForm] = useState(false);
   const [editingItem, setEditingItem] = useState<NewsRecord | null>(null);
+  const [campaigns, setCampaigns] = useState<Record<string, ArticleCampaign>>({});
+  const [loadError, setLoadError] = useState('');
+  const [busyId, setBusyId] = useState<string | null>(null);
 
   useEffect(() => {
     loadNews();
@@ -62,18 +116,63 @@ export default function NewsAdminPage() {
 
   const loadNews = async () => {
     try {
-      const { data, error } = await supabase
-        .from('articles')
-        .select('*')
-        .order('published_at', { ascending: false });
+      const [{ data, error }, { data: campaignRows }] = await Promise.all([
+        supabase.from('articles').select('*').order('published_at', { ascending: false, nullsFirst: false }),
+        supabase
+          .from('newsletter_campaigns')
+          .select('article_id,status,sent_count,total_recipients,completed_at,created_at'),
+      ]);
 
       if (error) throw error;
-      setNewsList(data || []);
+
+      // Scheduled first (soonest on top), then the rest by date.
+      const items = ((data as NewsRecord[]) || []).slice().sort((a, b) => {
+        const sa = getNewsStatus(a) === 'scheduled';
+        const sb = getNewsStatus(b) === 'scheduled';
+        if (sa !== sb) return sa ? -1 : 1;
+        if (sa && sb) return (a.scheduled_for || '').localeCompare(b.scheduled_for || '');
+        return 0;
+      });
+      setNewsList(items);
+      setCampaigns(
+        Object.fromEntries(((campaignRows as ArticleCampaign[]) || []).map((c) => [c.article_id, c]))
+      );
+      setLoadError('');
     } catch (error) {
       console.error('Error loading news:', error);
+      setLoadError((error as { message?: string })?.message || 'خطأ غير معروف');
     } finally {
       setLoading(false);
     }
+  };
+
+  const publishNow = async (item: NewsRecord) => {
+    const note = item.notify_subscribers ? '\nسيُرسل الخبر إلى المشتركين.' : '';
+    if (!confirm(`نشر "${item.title_ar}" الآن؟${note}`)) return;
+    setBusyId(item.id);
+    const { error } = await supabase
+      .from('articles')
+      .update({ is_published: true, scheduled_for: null, published_at: new Date().toISOString() })
+      .eq('id', item.id);
+    setBusyId(null);
+    if (error) {
+      alert(`تعذر نشر الخبر:\n${error.message}`);
+      return;
+    }
+    if (item.notify_subscribers) kickNewsletterQueue();
+    loadNews();
+  };
+
+  const cancelSchedule = async (item: NewsRecord) => {
+    if (!confirm(`إلغاء جدولة "${item.title_ar}"؟\nسيبقى الخبر محفوظاً كمسودة غير منشورة، ويمكنك نشره أو جدولته لاحقاً.`)) return;
+    setBusyId(item.id);
+    const { error } = await supabase.from('articles').update({ scheduled_for: null }).eq('id', item.id);
+    setBusyId(null);
+    if (error) {
+      alert(`تعذر إلغاء الجدولة:\n${error.message}`);
+      return;
+    }
+    loadNews();
   };
 
   const handleDelete = async (id: string) => {
@@ -124,7 +223,13 @@ export default function NewsAdminPage() {
   }
 
   if (showForm) {
-    return <NewsForm item={editingItem} onClose={handleFormClose} />;
+    return (
+      <NewsForm
+        item={editingItem}
+        campaign={editingItem ? campaigns[editingItem.id] : undefined}
+        onClose={handleFormClose}
+      />
+    );
   }
 
   return (
@@ -159,6 +264,13 @@ export default function NewsAdminPage() {
           </div>
         </div>
 
+        {loadError && (
+          <div className="flex items-start gap-2 bg-red-50 text-red-800 rounded-lg px-4 py-3 text-sm">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <span>تعذر تحميل الأخبار: {loadError}</span>
+          </div>
+        )}
+
         {filteredNews.length === 0 ? (
           <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-12 text-center">
             <Newspaper className="w-16 h-16 text-gray-300 mx-auto mb-4" />
@@ -185,11 +297,16 @@ export default function NewsAdminPage() {
             {filteredNews.map((item) => {
               const category = parseNewsCategory(item.slug);
               const displayDate = item.published_at || item.created_at;
+              const status = getNewsStatus(item);
+              const campaign = campaigns[item.id];
+              const busy = busyId === item.id;
 
               return (
                 <div
                   key={item.id}
-                  className="bg-white rounded-lg shadow-sm border border-gray-200 p-6 hover:shadow-md transition"
+                  className={`bg-white rounded-lg shadow-sm border p-6 hover:shadow-md transition ${
+                    status === 'scheduled' ? 'border-amber-300' : 'border-gray-200'
+                  }`}
                 >
                   <div className="flex flex-col sm:flex-row gap-6">
                     {item.featured_image && (
@@ -232,18 +349,74 @@ export default function NewsAdminPage() {
                         </div>
                       </div>
                       <div className="flex flex-wrap items-center gap-4 text-sm text-gray-600">
-                        <span className="flex items-center gap-1">
-                          <Calendar className="w-4 h-4 text-gray-400" />
-                          {formatActivityDate(displayDate, 'ar', {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric',
-                          })}
+                        <span className={`px-2.5 py-0.5 rounded text-xs font-bold ${STATUS_BADGE[status].cls}`}>
+                          {STATUS_BADGE[status].label}
                         </span>
+                        {status === 'scheduled' && item.scheduled_for ? (
+                          <span className="flex items-center gap-1 text-amber-700 font-medium">
+                            <Clock className="w-4 h-4" />
+                            يُنشر تلقائياً: {formatDateTime(item.scheduled_for)}
+                          </span>
+                        ) : (
+                          <span className="flex items-center gap-1">
+                            <Calendar className="w-4 h-4 text-gray-400" />
+                            {formatActivityDate(displayDate, 'ar', {
+                              year: 'numeric',
+                              month: 'short',
+                              day: 'numeric',
+                            })}
+                          </span>
+                        )}
                         <span className="px-2.5 py-0.5 bg-blue-50 text-blue-700 rounded text-xs font-medium">
                           {category.category_ar} / {category.category_en}
                         </span>
+                        {campaign ? (
+                          <span className="flex items-center gap-1 text-xs text-gray-600">
+                            <Mail className="w-3.5 h-3.5" />
+                            {CAMPAIGN_BADGE[campaign.status]} ({campaign.sent_count}/{campaign.total_recipients})
+                          </span>
+                        ) : (
+                          item.notify_subscribers &&
+                          status !== 'published' && (
+                            <span className="flex items-center gap-1 text-xs text-gray-600">
+                              <Mail className="w-3.5 h-3.5" />
+                              سيُرسل للمشتركين عند النشر
+                            </span>
+                          )
+                        )}
                       </div>
+                      {status !== 'published' && (
+                        <div className="flex flex-wrap gap-2 mt-4">
+                          <button
+                            onClick={() => publishNow(item)}
+                            disabled={busy}
+                            className="flex items-center gap-1.5 px-3 py-1.5 text-sm bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 disabled:opacity-50"
+                          >
+                            {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
+                            نشر الآن
+                          </button>
+                          {status === 'scheduled' && (
+                            <>
+                              <button
+                                onClick={() => handleEdit(item)}
+                                disabled={busy}
+                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-amber-400 text-amber-800 rounded-lg hover:bg-amber-50 disabled:opacity-50"
+                              >
+                                <Clock className="w-4 h-4" />
+                                تعديل الموعد
+                              </button>
+                              <button
+                                onClick={() => cancelSchedule(item)}
+                                disabled={busy}
+                                className="flex items-center gap-1.5 px-3 py-1.5 text-sm border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 disabled:opacity-50"
+                              >
+                                <Ban className="w-4 h-4" />
+                                إلغاء الجدولة
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -256,17 +429,38 @@ export default function NewsAdminPage() {
   );
 }
 
+type PublishMode = 'now' | 'schedule' | 'draft';
+
 function NewsForm({
   item,
+  campaign,
   onClose,
 }: {
   item: NewsRecord | null;
+  campaign?: ArticleCampaign;
   onClose: () => void;
 }) {
   const initialCategory = parseNewsCategory(item?.slug);
   const initialDateParts = extractDateAndTimeForInput(
     item?.published_at || new Date().toISOString().slice(0, 10) + 'T12:00:00.001Z'
   );
+  const initialStatus: NewsStatus = item ? getNewsStatus(item) : 'published';
+
+  const [publishMode, setPublishMode] = useState<PublishMode>(
+    initialStatus === 'scheduled' ? 'schedule' : initialStatus === 'draft' ? 'draft' : 'now'
+  );
+  const [scheduledAt, setScheduledAt] = useState<string>(toLocalInputValue(item?.scheduled_for));
+  // New news is sent to subscribers by default; the editor can untick it.
+  const [notifySubscribers, setNotifySubscribers] = useState<boolean>(item ? item.notify_subscribers : true);
+  const [activeSubscribers, setActiveSubscribers] = useState<number | null>(null);
+  const [formError, setFormError] = useState('');
+  const alreadySent = Boolean(campaign && campaign.status !== 'cancelled');
+
+  useEffect(() => {
+    supabase.rpc('newsletter_active_count').then(({ data }) => {
+      if (typeof data === 'number') setActiveSubscribers(data);
+    });
+  }, []);
 
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -315,6 +509,7 @@ function NewsForm({
   const removeImage = () => {
     setImageFile(null);
     setImagePreview('');
+    setFormData((prev) => ({ ...prev, featured_image: '' }));
   };
 
   const uploadImage = async (): Promise<string> => {
@@ -352,19 +547,54 @@ function NewsForm({
     }
   };
 
+  /** Returns an error message, or null when the form can be saved. */
+  const validate = (): string | null => {
+    if (!imageFile && !formData.featured_image) {
+      return 'يرجى اختيار الصورة الرئيسية للخبر.';
+    }
+    if (publishMode === 'now') {
+      if (!formData.published_date) return 'يرجى تحديد تاريخ النشر.';
+      const today = toLocalInputValue(new Date().toISOString()).slice(0, 10);
+      const isFuture = formData.published_time
+        ? new Date(buildTimestampFromDateAndTime(formData.published_date, formData.published_time)).getTime() >
+          Date.now() + 5 * 60 * 1000
+        : formData.published_date > today;
+      if (isFuture) {
+        return 'تاريخ النشر في المستقبل. لنشر الخبر لاحقاً اختر "جدولة النشر" بدلاً من "نشر الآن".';
+      }
+    }
+    if (publishMode === 'schedule') {
+      if (!scheduledAt) return 'يرجى تحديد تاريخ ووقت النشر المجدول.';
+      const when = new Date(scheduledAt);
+      if (isNaN(when.getTime())) return 'موعد النشر غير صالح.';
+      if (when.getTime() <= Date.now() + 60 * 1000) {
+        return 'موعد النشر المجدول يجب أن يكون في المستقبل (بعد دقيقة على الأقل).';
+      }
+    }
+    return null;
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setFormError('');
+
+    const problem = validate();
+    if (problem) {
+      setFormError(problem);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+
     setLoading(true);
 
     try {
-      if (!formData.published_date) {
-        throw new Error('يرجى تحديد تاريخ النشر.');
-      }
-
-      const publishedIso = buildTimestampFromDateAndTime(
-        formData.published_date,
-        formData.published_time
-      );
+      const scheduledIso = publishMode === 'schedule' ? new Date(scheduledAt).toISOString() : null;
+      const publishedIso =
+        publishMode === 'now'
+          ? buildTimestampFromDateAndTime(formData.published_date, formData.published_time)
+          : publishMode === 'schedule'
+            ? scheduledIso
+            : item?.published_at ?? null;
 
       const imageUrl = await uploadImage();
       const existingPrefix = extractNewsSlugPrefix(item?.slug);
@@ -388,9 +618,11 @@ function NewsForm({
         excerpt_en: excerptEn,
         slug,
         featured_image: imageUrl || null,
-        is_published: true,
+        is_published: publishMode === 'now',
         is_featured: false,
         published_at: publishedIso,
+        scheduled_for: scheduledIso,
+        notify_subscribers: alreadySent ? true : notifySubscribers,
       };
 
       if (item) {
@@ -406,15 +638,23 @@ function NewsForm({
         if (error) throw error;
       }
 
+      // Published now and meant for subscribers: start sending right away
+      // instead of waiting for the next scheduler tick.
+      if (data.is_published && data.notify_subscribers && !alreadySent) kickNewsletterQueue();
+
       onClose();
     } catch (error: any) {
       console.error('Error saving news item:', error);
       const msg = error?.message || 'حدث خطأ غير معروف أثناء حفظ الخبر';
-      alert(`تعذر حفظ الخبر:\n${msg}`);
+      setFormError(`تعذر حفظ الخبر: ${msg}`);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     } finally {
       setLoading(false);
     }
   };
+
+  const submitLabel =
+    publishMode === 'schedule' ? 'جدولة الخبر' : publishMode === 'draft' ? 'حفظ كمسودة' : item?.is_published ? 'حفظ التعديلات' : 'نشر الخبر';
 
   return (
     <AdminLayout>
@@ -424,6 +664,13 @@ function NewsForm({
             {item ? 'تعديل الخبر / اللقاء' : 'إضافة خبر أو لقاء جديد'}
           </h1>
         </div>
+
+        {formError && (
+          <div role="alert" className="flex items-start gap-2 bg-red-50 border border-red-200 text-red-800 rounded-lg px-4 py-3 mb-4 text-sm">
+            <AlertCircle className="w-5 h-5 flex-shrink-0" />
+            <span>{formError}</span>
+          </div>
+        )}
 
         <form
           onSubmit={handleSubmit}
@@ -545,42 +792,143 @@ function NewsForm({
             </div>
           </div>
 
-          {/* Date (Required) and Time (Optional) */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 bg-gray-50 p-4 rounded-xl border border-gray-200">
+          {/* Publishing: now / scheduled / draft */}
+          <div className="bg-gray-50 p-4 rounded-xl border border-gray-200 space-y-4">
             <div>
-              <label className="block text-sm font-medium text-gray-700 mb-2">
-                تاريخ النشر *
-              </label>
-              <input
-                type="date"
-                required
-                value={formData.published_date}
-                onChange={(e) => setFormData({ ...formData, published_date: e.target.value })}
-                className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-              />
-            </div>
-            <div>
-              <div className="flex items-center justify-between mb-2">
-                <label className="block text-sm font-medium text-gray-700">
-                  الوقت (اختياري)
-                </label>
-                {formData.published_time && (
-                  <button
-                    type="button"
-                    onClick={() => setFormData({ ...formData, published_time: '' })}
-                    className="text-xs text-red-600 hover:underline"
+              <span className="block text-sm font-medium text-gray-700 mb-2">موعد النشر *</span>
+              <div className="flex flex-wrap gap-2">
+                {(
+                  [
+                    ['now', item?.is_published ? 'منشور' : 'نشر الآن', Send],
+                    ['schedule', 'جدولة النشر لوقت لاحق', Clock],
+                    ['draft', 'حفظ كمسودة (غير منشور)', Edit],
+                  ] as const
+                ).map(([mode, label, Icon]) => (
+                  <label
+                    key={mode}
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg border cursor-pointer text-sm transition ${
+                      publishMode === mode
+                        ? 'bg-emerald-600 border-emerald-600 text-white'
+                        : 'bg-white border-gray-300 text-gray-700 hover:bg-gray-100'
+                    }`}
                   >
-                    مسح الوقت
-                  </button>
-                )}
+                    <input
+                      type="radio"
+                      name="publish-mode"
+                      value={mode}
+                      checked={publishMode === mode}
+                      onChange={() => setPublishMode(mode)}
+                      className="sr-only"
+                    />
+                    <Icon className="w-4 h-4" />
+                    {label}
+                  </label>
+                ))}
               </div>
-              <input
-                type="time"
-                value={formData.published_time}
-                onChange={(e) => setFormData({ ...formData, published_time: e.target.value })}
-                className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
-              />
             </div>
+
+            {publishMode === 'now' && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    تاريخ الخبر *
+                  </label>
+                  <input
+                    type="date"
+                    value={formData.published_date}
+                    onChange={(e) => setFormData({ ...formData, published_date: e.target.value })}
+                    className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  />
+                </div>
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label className="block text-sm font-medium text-gray-700">
+                      الوقت (اختياري)
+                    </label>
+                    {formData.published_time && (
+                      <button
+                        type="button"
+                        onClick={() => setFormData({ ...formData, published_time: '' })}
+                        className="text-xs text-red-600 hover:underline"
+                      >
+                        مسح الوقت
+                      </button>
+                    )}
+                  </div>
+                  <input
+                    type="time"
+                    value={formData.published_time}
+                    onChange={(e) => setFormData({ ...formData, published_time: e.target.value })}
+                    className="w-full px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  />
+                </div>
+              </div>
+            )}
+
+            {publishMode === 'schedule' && (
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">
+                  تاريخ ووقت النشر التلقائي *
+                </label>
+                <input
+                  type="datetime-local"
+                  value={scheduledAt}
+                  min={toLocalInputValue(new Date(Date.now() + 2 * 60 * 1000).toISOString())}
+                  onChange={(e) => setScheduledAt(e.target.value)}
+                  className="w-full md:w-80 px-4 py-2 bg-white border border-gray-300 rounded-lg focus:ring-2 focus:ring-emerald-500 focus:border-transparent"
+                  dir="ltr"
+                />
+                <p className="text-xs text-gray-500 mt-2 leading-relaxed">
+                  بتوقيت جهازك ({LOCAL_TIMEZONE}). لن يظهر الخبر في الموقع قبل هذا الموعد، ثم يُنشر تلقائياً خلال
+                  دقيقة من الموعد{notifySubscribers && !alreadySent ? ' ويُرسل للمشتركين' : ''}.
+                  {scheduledAt && !isNaN(new Date(scheduledAt).getTime()) && (
+                    <span className="block font-medium text-amber-700 mt-1">
+                      سيُنشر: {formatDateTime(new Date(scheduledAt).toISOString())}
+                    </span>
+                  )}
+                </p>
+              </div>
+            )}
+
+            {publishMode === 'draft' && (
+              <p className="text-sm text-gray-600">
+                لن يظهر الخبر في الموقع ولن يُرسل لأحد. يمكنك نشره أو جدولته لاحقاً من قائمة الأخبار.
+              </p>
+            )}
+          </div>
+
+          {/* Newsletter */}
+          <div className="bg-teal-50 p-4 rounded-xl border border-teal-200">
+            {alreadySent && campaign ? (
+              <p className="flex items-center gap-2 text-sm text-teal-900">
+                <Mail className="w-4 h-4 flex-shrink-0" />
+                {CAMPAIGN_BADGE[campaign.status]} ({campaign.sent_count}/{campaign.total_recipients})
+                {campaign.completed_at ? ` بتاريخ ${formatDateTime(campaign.completed_at)}` : ''}. لا يُرسل الخبر
+                الواحد أكثر من مرة.
+              </p>
+            ) : (
+              <label className="flex items-start gap-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={notifySubscribers}
+                  onChange={(e) => setNotifySubscribers(e.target.checked)}
+                  className="mt-1 w-4 h-4 rounded text-teal-600 focus:ring-teal-500"
+                />
+                <span className="text-sm text-teal-900">
+                  <span className="font-medium">إرسال هذا الخبر إلى المشتركين في النشرة البريدية</span>
+                  <span className="block text-teal-700 mt-0.5">
+                    {activeSubscribers === null ? '' : `عدد المشتركين النشطين: ${activeSubscribers}. `}
+                    {publishMode === 'now'
+                      ? item?.is_published
+                        ? 'يُرسل فور الحفظ.'
+                        : 'يُرسل فور النشر.'
+                      : publishMode === 'schedule'
+                        ? 'يُرسل تلقائياً في موعد النشر المجدول.'
+                        : 'يُرسل عند نشر المسودة لاحقاً.'}
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
 
           <div>
@@ -607,12 +955,13 @@ function NewsForm({
                 <label className="flex items-center justify-center gap-2 px-6 py-3 bg-gray-100 border-2 border-dashed border-gray-300 rounded-lg cursor-pointer hover:bg-gray-50 transition">
                   <Upload className="w-5 h-5 text-gray-600" />
                   <span className="text-gray-700">اختر صورة</span>
+                  {/* No `required` here: a hidden required input makes the browser
+                      silently block the submit. The image is checked in validate(). */}
                   <input
                     type="file"
                     accept="image/*"
                     onChange={handleImageChange}
                     className="hidden"
-                    required={!item}
                   />
                 </label>
                 <span className="text-sm text-gray-500">JPG, PNG, WEBP (حد أقصى 5MB)</span>
@@ -634,7 +983,7 @@ function NewsForm({
                   <span>{uploading ? 'جاري رفع الصورة...' : 'جاري الحفظ...'}</span>
                 </>
               ) : (
-                <span>{item ? 'حفظ التعديلات' : 'نشر الخبر'}</span>
+                <span>{submitLabel}</span>
               )}
             </button>
             <button
